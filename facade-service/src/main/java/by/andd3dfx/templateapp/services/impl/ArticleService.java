@@ -4,11 +4,12 @@ import by.andd3dfx.templateapp.dto.ArticleDto;
 import by.andd3dfx.templateapp.dto.ArticleUpdateDto;
 import by.andd3dfx.templateapp.dto.PageResult;
 import by.andd3dfx.templateapp.services.IArticleService;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
+import org.springframework.web.util.UriComponentsBuilder;
 
 @Service
 @RequiredArgsConstructor
@@ -18,7 +19,6 @@ public class ArticleService implements IArticleService {
     private String articlesServiceUrl;
 
     private final RestTemplate restTemplate;
-    private final ObjectMapper objectMapper;
 
     @Override
     public ArticleDto create(ArticleDto articleDto) {
@@ -42,8 +42,12 @@ public class ArticleService implements IArticleService {
 
     @Override
     public PageResult readArticles(Integer pageNo, Integer pageSize, String sortBy) {
-        var url = String.format("%s?page=%d&size=%d", articlesServiceUrl, pageNo, pageSize);
-        var result = restTemplate.getForObject(url, Object.class);
-        return objectMapper.convertValue(result, PageResult.class);
+        var urlBuilder = UriComponentsBuilder.fromHttpUrl(articlesServiceUrl)
+            .queryParam("page", pageNo)
+            .queryParam("size", pageSize);
+        if (StringUtils.isNotBlank(sortBy)) {
+            urlBuilder.queryParam("sort", sortBy);
+        }
+        return restTemplate.getForObject(urlBuilder.build().toUriString(), PageResult.class);
     }
 }

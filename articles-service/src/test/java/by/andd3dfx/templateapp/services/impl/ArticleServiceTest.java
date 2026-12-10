@@ -14,10 +14,10 @@ import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.EmptyResultDataAccessException;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Slice;
 import org.springframework.data.domain.Sort;
 
 import java.time.Clock;
@@ -170,27 +170,6 @@ class ArticleServiceTest {
     }
 
     @Test
-    void getAll() {
-        final Integer pageNo = 2;
-        final Integer pageSize = 20;
-        final String sortBy = "title";
-        final Pageable pageRequest = PageRequest.of(pageNo, pageSize, Sort.by(sortBy));
-
-        final List<Article> articles = Arrays.asList(new Article());
-        final Slice<Article> pagedResult = new PageImpl<>(articles, pageRequest, articles.size());
-        final List<ArticleDto> articleDtoList = Arrays.asList(new ArticleDto());
-
-        Mockito.doReturn(pagedResult).when(articleRepositoryMock).findAll(pageRequest);
-        Mockito.doReturn(articleDtoList).when(articleMapperMock).toArticleDtoList(articles);
-
-        List<ArticleDto> result = articleService.getAll(pageNo, pageSize, sortBy);
-
-        Mockito.verify(articleRepositoryMock).findAll(pageRequest);
-        Mockito.verify(articleMapperMock).toArticleDtoList(articles);
-        assertThat(result, is(articleDtoList));
-    }
-
-    @Test
     void getAllPaged() {
         final Integer pageNo = 2;
         final Integer pageSize = 20;
@@ -198,13 +177,13 @@ class ArticleServiceTest {
         final Pageable pageRequest = PageRequest.of(pageNo, pageSize, Sort.by(sortBy));
 
         final List<Article> articles = Arrays.asList(new Article());
-        final Slice<Article> pagedResult = new PageImpl<>(articles, pageRequest, articles.size());
+        final Page<Article> pagedResult = new PageImpl<>(articles, pageRequest, articles.size());
         final List<ArticleDto> articleDtoList = Arrays.asList(new ArticleDto());
 
         Mockito.doReturn(pagedResult).when(articleRepositoryMock).findAll(pageRequest);
         Mockito.doReturn(articleDtoList.get(0)).when(articleMapperMock).toArticleDto(articles.get(0));
 
-        Slice<ArticleDto> result = articleService.getAll(pageRequest);
+        Page<ArticleDto> result = articleService.getAll(pageRequest);
 
         Mockito.verify(articleRepositoryMock).findAll(pageRequest);
         Mockito.verify(articleMapperMock).toArticleDto(articles.get(0));

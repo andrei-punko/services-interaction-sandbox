@@ -324,8 +324,9 @@ class ArticleControllerTest {
             .totalElements(10)
             .build();
 
-        final String url = String.format(ARTICLES_BASE_ADDRESS + "?page=%d&size=%d", pageNumber, pageSize);
-        Mockito.when(restTemplate.getForObject(url, Object.class))
+        final String url = String.format(ARTICLES_BASE_ADDRESS + "?page=%d&size=%d&sort=title",
+            pageNumber, pageSize);
+        Mockito.when(restTemplate.getForObject(url, PageResult.class))
             .thenReturn(pageResult);
 
         mockMvc.perform(get("/api/v1/articles?page=" + pageNumber + "&size=" + pageSize)
@@ -337,6 +338,24 @@ class ArticleControllerTest {
             .andExpect(jsonPath("$.size", is(pageSize)))
             .andExpect(jsonPath("$.totalPages", is(1)))
             .andExpect(jsonPath("$.totalElements", is(10)));
+    }
+
+    @Test
+    public void readArticlesWithSort() throws Exception {
+        var pageResult = PageResult.builder()
+            .content(List.of(new ArticleDto()))
+            .build();
+
+        final String url = ARTICLES_BASE_ADDRESS + "?page=0&size=50&sort=author,desc";
+        Mockito.when(restTemplate.getForObject(url, PageResult.class))
+            .thenReturn(pageResult);
+
+        mockMvc.perform(get("/api/v1/articles")
+                .param("sortBy", "author,desc")
+                .contentType(APPLICATION_JSON)
+            )
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.content", hasSize(1)));
     }
 
     @Test
