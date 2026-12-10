@@ -9,7 +9,6 @@ import static org.mockito.Mockito.when;
 import by.andd3dfx.templateapp.dto.ArticleDto;
 import by.andd3dfx.templateapp.dto.ArticleUpdateDto;
 import by.andd3dfx.templateapp.dto.PageResult;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -33,8 +32,6 @@ class ArticleServiceTest {
 
     @Mock
     private RestTemplate restTemplate;
-    @Mock
-    private ObjectMapper objectMapper;
 
     @Mock
     private Clock clockMock;
@@ -164,16 +161,29 @@ class ArticleServiceTest {
         var pageNumber = 3;
         var sortBy = "title,ASC";
 
-        final String url = String.format("%s?page=%d&size=%d", ARTICLES_SERVICE_URL, pageNumber, pageSize);
-        Object object = new Object();
-        Mockito.when(restTemplate.getForObject(url, Object.class))
-            .thenReturn(object);
-        when(objectMapper.convertValue(object, PageResult.class)).thenReturn(pageResult);
+        final String url = String.format("%s?page=%d&size=%d&sort=%s",
+            ARTICLES_SERVICE_URL, pageNumber, pageSize, sortBy);
+        when(restTemplate.getForObject(url, PageResult.class)).thenReturn(pageResult);
 
         PageResult result = articleService.readArticles(pageNumber, pageSize, sortBy);
 
-        Mockito.verify(restTemplate).getForObject(url, Object.class);
-        Mockito.verify(objectMapper).convertValue(object, PageResult.class);
+        Mockito.verify(restTemplate).getForObject(url, PageResult.class);
+        assertThat(result, is(pageResult));
+    }
+
+    @Test
+    void readArticles_withoutSort() {
+        var pageResult = PageResult.builder().build();
+
+        var pageSize = 20;
+        var pageNumber = 3;
+
+        final String url = String.format("%s?page=%d&size=%d", ARTICLES_SERVICE_URL, pageNumber, pageSize);
+        when(restTemplate.getForObject(url, PageResult.class)).thenReturn(pageResult);
+
+        PageResult result = articleService.readArticles(pageNumber, pageSize, null);
+
+        Mockito.verify(restTemplate).getForObject(url, PageResult.class);
         assertThat(result, is(pageResult));
     }
 }
