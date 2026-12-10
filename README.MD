@@ -45,6 +45,26 @@ Use `run_via_maven.bat` script in
 
     docker-compose down
 
+### Start containers and wait until all services report healthy
+
+    docker compose up -d --wait
+
+`docker compose ps` shows the state of every container (`healthy` / `unhealthy`).
+`facade-service` starts only when `articles-service` is healthy,
+and `articles-service` starts only when `postgres` is healthy.
+
+## Health checks
+
+Health endpoints:
+
+- Facade Service: `http://localhost:9081/actuator/health`
+  (includes the state of Articles Service as the `articlesService` component)
+- Articles Service: `http://localhost:9083/actuator/health`
+  (plain HTTP management port, not published to the host, reachable only inside the Docker network)
+
+Compose health checks use BusyBox `wget` (present in `eclipse-temurin:21-jre-alpine`),
+because the images have no `curl` and an `https://` check cannot verify the self-signed certificate.
+
 ## Swagger documentation
 
 Articles service [Swagger page](http://localhost:9081/swagger-ui/index.html)

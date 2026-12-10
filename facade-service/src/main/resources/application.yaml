@@ -8,6 +8,13 @@ server:
 articles-service:
   base-url: "https://localhost:9082"
   articles-url: "${articles-service.base-url}/api/v1/articles"
+  health-url: "http://localhost:9083/actuator/health"
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
 
 trust:
   store:
