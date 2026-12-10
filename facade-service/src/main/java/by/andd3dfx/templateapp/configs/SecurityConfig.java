@@ -12,7 +12,11 @@ public class SecurityConfig extends WebSecurityConfigurerAdapter {
 
     @Override
     protected void configure(HttpSecurity http) throws Exception {
-        http.authorizeRequests()
+        // This is a stateless REST API consumed by other services, not by a browser.
+        // CSRF tokens cannot be provided by machine-to-machine clients, so CSRF is disabled.
+        // Authentication/authorization must be enforced separately (e.g. via mTLS).
+        http.csrf().disable()
+            .authorizeRequests()
             .antMatchers("/**")
             .permitAll();
     }
