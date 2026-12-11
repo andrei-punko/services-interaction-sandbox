@@ -90,6 +90,14 @@ Stop and clean up:
 docker compose down
 ```
 
+The database container runs PostgreSQL 17. Its data lives in an anonymous volume, so after
+upgrading from an older PostgreSQL major remove the old volume first — data directories are not
+compatible across majors:
+
+```bash
+docker compose down -v
+```
+
 Certificates are mounted read-only into both containers (`./_cert/generated:/certs:ro`),
 so private keys never end up inside the images. Passwords and paths can be overridden with
 `SSL_KEYSTORE_PASSWORD`, `SSL_TRUSTSTORE_PASSWORD`, `TRUST_STORE_PASSWORD`,
