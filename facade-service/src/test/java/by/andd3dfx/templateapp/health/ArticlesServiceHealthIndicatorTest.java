@@ -14,7 +14,9 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.boot.actuate.health.Health;
 import org.springframework.boot.actuate.health.Status;
+import org.springframework.http.HttpStatus;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestTemplate;
 
@@ -67,5 +69,16 @@ class ArticlesServiceHealthIndicatorTest {
 
         assertThat(health.getStatus(), is(Status.DOWN));
         assertThat(health.getDetails().get("error").toString(), containsString("Connection refused"));
+    }
+
+    @Test
+    void shouldBeDownWhenArticlesServiceAnswersWithServerError() {
+        when(restTemplate.getForObject(HEALTH_URL, JsonNode.class))
+            .thenThrow(new HttpServerErrorException(HttpStatus.SERVICE_UNAVAILABLE));
+
+        Health health = healthIndicator.health();
+
+        assertThat(health.getStatus(), is(Status.DOWN));
+        assertThat(health.getDetails().get("error").toString(), containsString("503"));
     }
 }

@@ -29,7 +29,10 @@ services:
       ARTICLES_SERVICE_HEALTH_URL: 'http://articles-service:9083/actuator/health'
     healthcheck:
       # Facade reports unhealthy when articles-service is down (see ArticlesServiceHealthIndicator).
-      test: ["CMD-SHELL", "wget -qO- http://localhost:9081/actuator/health || exit 1"]
+      # -T must stay below `timeout`: on a non-2xx answer BusyBox wget otherwise keeps reading
+      # for ~30s, the check is killed by `timeout` and Docker never treats it as a failed check
+      # ("Health check exceeded timeout"), so the container stays `healthy` forever.
+      test: ["CMD-SHELL", "wget -qO- -T 2 http://localhost:9081/actuator/health || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 6
@@ -50,7 +53,8 @@ services:
     healthcheck:
       # Plain HTTP management port (9083): wget cannot verify the self-signed certificate
       # used by 9082, and the management port is exposed only inside the Docker network.
-      test: ["CMD-SHELL", "wget -qO- http://localhost:9083/actuator/health || exit 1"]
+      # -T keeps the check inside `timeout` for the same reason as in facade-service.
+      test: ["CMD-SHELL", "wget -qO- -T 2 http://localhost:9083/actuator/health || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 6
