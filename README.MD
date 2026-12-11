@@ -114,7 +114,22 @@ Articles Service health includes the database: Spring Boot's built-in `jdbc` ind
 the configured datasource, so if `postgres` disappears its `/actuator/health` starts answering
 `503` and the container becomes `unhealthy` (you can check it with
 `docker compose stop postgres` and then `docker compose ps`).
-Facade Service health additionally reports Articles Service as its `articlesService` component.
+Facade Service health additionally reports Articles Service as its `articlesService` component:
+
+```json
+{
+  "status": "UP",
+  "components": {
+    "articlesService": { "status": "UP" },
+    "diskSpace": { "status": "UP" },
+    "ping": { "status": "UP" }
+  }
+}
+```
+
+Component names are visible, but their details stay hidden (`show-components: always`,
+`show-details: never`). When Articles Service is unreachable, the facade answers `503`, the overall
+`status` becomes `DOWN`, and `components.articlesService.status` is `DOWN`.
 
 ## Swagger documentation
 
