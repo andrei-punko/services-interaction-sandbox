@@ -37,7 +37,8 @@ class HealthEndpointTest {
 
         mockMvc.perform(get("/actuator/health"))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.status").value("UP"));
+            .andExpect(jsonPath("$.status").value("UP"))
+            .andExpect(jsonPath("$.components.articlesService.status").value("UP"));
     }
 
     @Test
@@ -47,6 +48,7 @@ class HealthEndpointTest {
 
         mockMvc.perform(get("/actuator/health"))
             .andExpect(status().isServiceUnavailable())
-            .andExpect(jsonPath("$.status").value("DOWN"));
+            .andExpect(jsonPath("$.status").value("DOWN"))
+            .andExpect(jsonPath("$.components.articlesService.status").value("DOWN"));
     }
 }

@@ -11,6 +11,12 @@ articles-service:
   health-url: "http://localhost:9083/actuator/health"
 
 management:
+  endpoint:
+    health:
+      # Show component names without internal details (show-details stays at its
+      # `never` default): README promises that the `articlesService` component is
+      # visible, but by default the endpoint returns only the aggregate status.
+      show-components: always
   endpoints:
     web:
       exposure:
