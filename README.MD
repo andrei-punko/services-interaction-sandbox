@@ -65,6 +65,12 @@ Health endpoints:
 Compose health checks use BusyBox `wget` (present in `eclipse-temurin:21-jre-alpine`),
 because the images have no `curl` and an `https://` check cannot verify the self-signed certificate.
 
+Articles Service health includes the database: Spring Boot's built-in `jdbc` indicator probes
+the configured datasource, so if `postgres` disappears its `/actuator/health` starts answering
+`503` and the container becomes `unhealthy` (you can check it with
+`docker compose stop postgres` and then `docker compose ps`).
+Facade Service health additionally reports Articles Service as its `articlesService` component.
+
 ## Swagger documentation
 
 Articles service [Swagger page](http://localhost:9081/swagger-ui/index.html)
