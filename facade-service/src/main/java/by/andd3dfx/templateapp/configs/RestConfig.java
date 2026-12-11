@@ -37,20 +37,27 @@ public class RestConfig {
     private static final int CONNECT_TIMEOUT_MS = 1_000;
     private static final int READ_TIMEOUT_MS = 3_000;
 
-    @Value("${trust.store.location}")
-    private Resource trustStore;
+    private final Resource trustStore;
+    private final String trustStorePassword;
+    private final Resource clientKeyStore;
+    private final String clientKeyStorePassword;
+    private final String clientKeyPassword;
 
-    @Value("${trust.store.password}")
-    private String trustStorePassword;
-
-    @Value("${client.key-store.location}")
-    private Resource clientKeyStore;
-
-    @Value("${client.key-store.password}")
-    private String clientKeyStorePassword;
-
-    @Value("${client.key-store.key-password}")
-    private String clientKeyPassword;
+    /**
+     * Constructor injection keeps the bean testable: a test can build the production client
+     * against a local TLS server without starting the whole application context.
+     */
+    public RestConfig(@Value("${trust.store.location}") Resource trustStore,
+                      @Value("${trust.store.password}") String trustStorePassword,
+                      @Value("${client.key-store.location}") Resource clientKeyStore,
+                      @Value("${client.key-store.password}") String clientKeyStorePassword,
+                      @Value("${client.key-store.key-password}") String clientKeyPassword) {
+        this.trustStore = trustStore;
+        this.trustStorePassword = trustStorePassword;
+        this.clientKeyStore = clientKeyStore;
+        this.clientKeyStorePassword = clientKeyStorePassword;
+        this.clientKeyPassword = clientKeyPassword;
+    }
 
     @Bean
     public RestTemplate restTemplate() throws Exception {
