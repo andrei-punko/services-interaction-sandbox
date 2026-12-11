@@ -6,13 +6,50 @@
 
 - Maven 3
 - JDK 21
+- `keytool` on `PATH` (ships with the JDK) — used once to generate the sandbox certificates
+- OpenSSL (optional) — used for the PEM export and for the `openssl s_client` examples
 
 ## Overview
 
-- Article Service with REST endpoints protected by certificate
-- Facade Service with REST endpoints. Make calls to Article Service
+- Article Service with REST endpoints protected by **mutual TLS** (server certificate + mandatory client certificate)
+- Facade Service with REST endpoints. Makes calls to Article Service and presents its own client certificate
+
+## Certificates
+
+`articles-service` requires a client certificate: a connection without one fails during the TLS
+handshake, before any HTTP status can be produced. Both services trust a single sandbox CA.
+
+Generate the certificates once after cloning (regenerates the whole set):
+
+```bash
+bash scripts/generate-certs.sh
+```
+
+The script uses `keytool` for the PKI (OpenSSL only for the optional PEM export) and writes to
+`_cert/generated`, which is **gitignored**:
+
+| File | Purpose |
+| --- | --- |
+| `ca.crt`, `ca.p12` | Sandbox CA (only `ca.crt` is public material) |
+| `articles-service.p12` | Server identity: `SAN=articles-service,localhost,127.0.0.1`, `EKU=serverAuth` |
+| `articles-service-truststore.p12` | CA only — client certificates must be signed by it |
+| `facade-service.p12` | Client identity presented by facade-service, `EKU=clientAuth` |
+| `facade-service-truststore.p12` | CA only |
+| `facade-service.crt`, `facade-service.key` | PEM export of the client identity for `curl --cert`/`--key` and `openssl s_client` (only when OpenSSL is installed) |
+
+The store password comes from `CERT_PASSWORD` (default `changeit`); the same variable is honoured
+by the applications and by `docker-compose.yml`. No private keys or passwords are committed.
+
+Certificate lifetime is 1825 days (`CERT_DAYS` to change it). To rotate, rerun the script and
+restart the services; to check the remaining validity:
+
+```bash
+keytool -list -v -keystore _cert/generated/articles-service.p12 -storepass changeit | grep Valid
+```
 
 ## How to build
+
+Generate the certificates first (the tests use them), then:
 
 ```bash
 mvn clean install
@@ -24,34 +61,39 @@ mvn clean install
 
 Use `run_via_maven.bat` scripts in
 [articles-service](articles-service) and
-[facade-service](facade-service) folders
-
-### Run both services (Facade Service will make UNSECURE calls to Articles Service)
-
-Use `run_via_maven.bat` script in
-[articles-service](articles-service) folder and
-`run_via_maven-unsecure_calls.bat` script in
-[facade-service](facade-service) folder
+[facade-service](facade-service) folders.
+Relative certificate paths in the configuration are resolved from the module folder,
+which is the working directory of `mvn spring-boot:run`.
 
 ### Run both services in Docker containers
 
-    docker-compose up
+The images copy the built jars, so build them first:
 
-### Run both services in Docker containers with rebuild of service images
-
-    docker-compose up --build --force-recreate --no-deps
-
-### Stop and cleanup started containers
-
-    docker-compose down
-
-### Start containers and wait until all services report healthy
-
-    docker compose up -d --wait
+```bash
+mvn clean package
+docker compose up -d --wait
+```
 
 `docker compose ps` shows the state of every container (`healthy` / `unhealthy`).
 `facade-service` starts only when `articles-service` is healthy,
 and `articles-service` starts only when `postgres` is healthy.
+
+Rebuild images after code changes:
+
+```bash
+docker compose up --build --force-recreate --no-deps
+```
+
+Stop and clean up:
+
+```bash
+docker compose down
+```
+
+Certificates are mounted read-only into both containers (`./_cert/generated:/certs:ro`),
+so private keys never end up inside the images. Passwords and paths can be overridden with
+`SSL_KEYSTORE_PASSWORD`, `SSL_TRUSTSTORE_PASSWORD`, `TRUST_STORE_PASSWORD`,
+`CLIENT_KEY_STORE_PASSWORD` and `CLIENT_KEY_PASSWORD` environment variables.
 
 ## Health checks
 
@@ -62,8 +104,11 @@ Health endpoints:
 - Articles Service: `http://localhost:9083/actuator/health`
   (plain HTTP management port, not published to the host, reachable only inside the Docker network)
 
+The articles-service management port is deliberately **outside** mTLS: a container health check
+cannot present a client certificate, and health details stay internal to the Docker network.
+
 Compose health checks use BusyBox `wget` (present in `eclipse-temurin:21-jre-alpine`),
-because the images have no `curl` and an `https://` check cannot verify the self-signed certificate.
+because the images have no `curl` and an `https://` check cannot verify the sandbox CA.
 
 Articles Service health includes the database: Spring Boot's built-in `jdbc` indicator probes
 the configured datasource, so if `postgres` disappears its `/actuator/health` starts answering
@@ -73,84 +118,101 @@ Facade Service health additionally reports Articles Service as its `articlesServ
 
 ## Swagger documentation
 
-Articles service [Swagger page](http://localhost:9081/swagger-ui/index.html)
+Facade service [Swagger page](http://localhost:9081/swagger-ui/index.html)
 
-Facade service [Swagger page](https://localhost:9082/swagger-ui/index.html)
+Articles service [Swagger page](https://localhost:9082/swagger-ui/index.html)
+
+Articles Service now requires a client certificate, so a browser must present one to open its
+Swagger page: import `_cert/generated/facade-service.p12` (password `changeit`) into the browser,
+or use `curl` as shown below. The Facade Swagger page is not protected by TLS.
 
 ## How to make calls
 
-### Make call to protected Article Service in case of run via .bat scripts
+### Call the protected Article Service
 
 ```bash
 curl -v \
-  --cacert _cert/issued-for-localhost/andd3dfx.crt \
-  --key _cert/issued-for-localhost/andd3dfx.key \
+  --cacert _cert/generated/ca.crt \
+  --cert _cert/generated/facade-service.crt \
+  --key _cert/generated/facade-service.key \
   https://localhost:9082/api/v1/articles
 ```
 
-If you got `CERT_TRUST_IS_NOT_TIME_VALID` error - you need to generate new certificate instead of expired one.
-
-### Make call to protected Article Service in case of run via Docker Compose
+`--cert`/`--key` are the client identity generated for facade-service. Without them the handshake
+is rejected — that is the whole point of mutual TLS:
 
 ```bash
-curl -v --connect-to articles-service:9082:localhost:9082 \
-  --cacert _cert/issued-for-articles-service/andd3dfx.crt \
-  --key _cert/issued-for-articles-service/andd3dfx.key \
-  https://articles-service:9082/api/v1/articles
+curl -v --cacert _cert/generated/ca.crt https://localhost:9082/api/v1/articles
+# curl: (35) ... handshake failure
 ```
 
-Used `connect-to` flag of curl to satisfy cert condition `CN=article-service`
+The same command works against the Docker Compose stack, because port `9082` is published on the
+host and the server certificate contains the `localhost` SAN.
 
-If you got `CERT_TRUST_IS_NOT_TIME_VALID` error - you need to generate new certificate instead of expired one.
+> Windows note: the `curl` shipped with Windows (and with Git Bash) uses the Schannel backend,
+> which cannot load PEM client certificates (`curl: (58)`). Use WSL / an OpenSSL-based `curl`, or
+> the OpenSSL snippet below. OpenSSL-based `curl` also accepts the keystore directly:
+> `--cert _cert/generated/facade-service.p12:changeit`.
 
-### Make call to Facade Service
+Cross-platform check of both directions with OpenSSL (Git Bash on Windows included):
+
+```bash
+# must fail: no client certificate
+openssl s_client -connect 127.0.0.1:9082 -CAfile _cert/generated/ca.crt </dev/null
+
+# must succeed and return HTTP/1.1 200
+printf 'GET /api/v1/articles HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' \
+  | openssl s_client -connect 127.0.0.1:9082 -CAfile _cert/generated/ca.crt \
+      -cert _cert/generated/facade-service.crt \
+      -key _cert/generated/facade-service.key -quiet 2>/dev/null | head -1
+```
+
+### Call the Facade Service
 
 ```bash
 curl http://localhost:9081/api/v1/articles
 ```
 
+It requires no certificate and calls the protected Article Service with the facade client identity.
+
+## Authorization model
+
+- mTLS authenticates the client. `articles-service` accepts **any** certificate signed by the
+  sandbox CA, because its truststore contains the CA certificate.
+- Only `facade-service` is issued a client certificate, so effectively only it can call the API.
+- There is no per-operation authorization: both services still `permitAll()`, and CSRF protection is
+  disabled for this machine-to-machine API. mTLS answers "who calls", not "what may be called".
+- To allow-list a single client instead of a CA, import `facade-service.crt` into
+  `articles-service-truststore.p12` instead of the CA certificate. The trust-all `unsecure` profile
+  was removed: it defeated server verification and could not satisfy `client-auth=need` anyway.
+
 ## Appendix
 
-### Generating a Keystore (PKCS12 format) with self-signed certificate
-
-Based on https://www.baeldung.com/spring-boot-https-self-signed-certificate
+### Inspect the handshake with OpenSSL
 
 ```bash
-keytool -genkeypair -alias andd3dfx -keyalg RSA -keysize 2048 -storetype PKCS12 -keystore andd3dfx.p12 -validity 1825
+# rejected: no client certificate
+openssl s_client -connect localhost:9082 -CAfile _cert/generated/ca.crt </dev/null
+
+# accepted: facade client identity (PEM files are exported by the generation script)
+openssl s_client -connect localhost:9082 -CAfile _cert/generated/ca.crt \
+  -cert _cert/generated/facade-service.crt -key _cert/generated/facade-service.key
 ```
 
-Dialog during certificate generation:
-<pre>
-Enter keystore password: andreika
-Re-enter new password: andreika
-What is your first and last name?
-[Unknown]:  localhost
-What is the name of your organizational unit?
-[Unknown]:  
-What is the name of your organization?
-[Unknown]:  andrei-company
-What is the name of your City or Locality?
-[Unknown]:  Minsk
-What is the name of your State or Province?
-[Unknown]:  Minsk
-What is the two-letter country code for this unit?
-[Unknown]:  BY
-Is CN=localhost, OU=andrei-dev, O=andrei-dev, L=Minsk, ST=Minsk, C=BY correct?
-[no]:  yes
-</pre>
+### Certificates in use
 
-### Extract private key from a .P12 file and write it to .PEM file
-
-```bash
-openssl pkcs12 -in andd3dfx.p12 -nocerts -out andd3dfx.key
+```properties
+# articles-service
+server.ssl.client-auth=need
+server.ssl.key-store=${SSL_KEYSTORE:file:../_cert/generated/articles-service.p12}
+server.ssl.trust-store=${SSL_TRUSTSTORE:file:../_cert/generated/articles-service-truststore.p12}
 ```
 
-(used `andreika` as a password for all steps)
-
-### Extract the certificate file (the signed public key) from the .P12 file
-
-```bash
-openssl pkcs12 -in andd3dfx.p12 -clcerts -nokeys -out andd3dfx.crt
+```yaml
+# facade-service
+trust.store.location: "${TRUST_STORE:file:../_cert/generated/facade-service-truststore.p12}"
+client.key-store.location: "${CLIENT_KEY_STORE:file:../_cert/generated/facade-service.p12}"
 ```
 
-(used `andreika` as a password for all steps)
+Hostname verification stays enabled on the facade side: the server certificate contains the
+`articles-service` SAN used inside the Docker network, plus `localhost`/`127.0.0.1` for local runs.

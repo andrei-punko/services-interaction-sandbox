@@ -20,5 +20,11 @@ jobs:
         java-version: '21'
         cache: 'maven'
 
+    - name: Generate mTLS certificates
+      run: bash scripts/generate-certs.sh
+
+    - name: Check certificate expiry
+      run: bash scripts/check-cert-expiry.sh
+
     - name: Build with Maven
       run: mvn -B package --file pom.xml
