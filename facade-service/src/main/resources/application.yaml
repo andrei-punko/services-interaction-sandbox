@@ -18,5 +18,11 @@ management:
 
 trust:
   store:
-    location: "classpath:keystore/andd3dfx.p12"
-    password: "andreika"
+    location: "${TRUST_STORE:file:../_cert/generated/facade-service-truststore.p12}"
+    password: "${TRUST_STORE_PASSWORD:changeit}"
+
+client:
+  key-store:
+    location: "${CLIENT_KEY_STORE:file:../_cert/generated/facade-service.p12}"
+    password: "${CLIENT_KEY_STORE_PASSWORD:changeit}"
+    key-password: "${CLIENT_KEY_PASSWORD:changeit}"
