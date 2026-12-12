@@ -98,8 +98,9 @@ compatible across majors:
 docker compose down -v
 ```
 
-Certificates are mounted read-only into both containers (`./_cert/generated:/certs:ro`),
-so private keys never end up inside the images. Passwords and paths can be overridden with
+Each service gets only its own keystore and truststore, mounted read-only at `/certs`
+(the CA private key and the other service's identity are not mounted), so private keys
+never end up inside the images. Passwords and paths can be overridden with
 `SSL_KEYSTORE_PASSWORD`, `SSL_TRUSTSTORE_PASSWORD`, `TRUST_STORE_PASSWORD`,
 `CLIENT_KEY_STORE_PASSWORD` and `CLIENT_KEY_PASSWORD` environment variables.
 
