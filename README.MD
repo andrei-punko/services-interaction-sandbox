@@ -1,4 +1,4 @@
-# Interaction of services by REST when one protected by certificate
+# REST service interaction protected by mutual TLS
 
 [![Java CI with Maven](https://github.com/andrei-punko/services-interaction-sandbox/actions/workflows/maven.yml/badge.svg)](https://github.com/andrei-punko/services-interaction-sandbox/actions/workflows/maven.yml)
 
@@ -6,8 +6,10 @@
 
 - Maven 3
 - JDK 21
+- Docker — used by the Testcontainers integration tests and Docker Compose
 - `keytool` on `PATH` (ships with the JDK) — used once to generate the sandbox certificates
-- OpenSSL (optional) — used for the PEM export and for the `openssl s_client` examples
+- OpenSSL (optional for local use) — used for the PEM export, the `openssl s_client` examples and
+  `scripts/check-cert-expiry.sh`
 
 ## Overview
 
@@ -114,7 +116,8 @@ Health endpoints:
 - Facade Service: `http://localhost:9081/actuator/health`
   (includes the state of Articles Service as the `articlesService` component)
 - Articles Service: `http://localhost:9083/actuator/health`
-  (plain HTTP management port, not published to the host, reachable only inside the Docker network)
+  (plain HTTP management port; available on `localhost` for a Maven run and not published by
+  Docker Compose, so inside Docker it is reachable only within the Docker network)
 
 The articles-service management port is deliberately **outside** mTLS: a container health check
 cannot present a client certificate, and health details stay internal to the Docker network.
@@ -150,9 +153,9 @@ Facade service [Swagger page](http://localhost:9081/swagger-ui/index.html)
 Articles service [Swagger page](https://localhost:9082/swagger-ui/index.html)
 
 Articles Service now requires a client certificate, so a browser must present one to open its
-Swagger page: import `_cert/generated/facade-service.p12` (password from `CERT_PASSWORD`,
-default `changeit`) into the browser, or use `curl` as shown below. The Facade Swagger page
-is not protected by TLS.
+Swagger page: trust `_cert/generated/ca.crt` and import `_cert/generated/facade-service.p12`
+(password from `CERT_PASSWORD`, default `changeit`) into the browser, or use `curl` as shown
+below. The Facade Swagger page is not protected by TLS.
 
 ## How to make calls
 
