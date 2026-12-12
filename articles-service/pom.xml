@@ -20,6 +20,9 @@
 		<springdoc.version>1.7.0</springdoc.version>
 		<swagger.version>1.6.12</swagger.version>
 		<testcontainers.version>1.21.4</testcontainers.version>
+		<!-- Newer than the Boot-managed 8.5.13: supports the BOM's H2
+		     and PostgreSQL 14. -->
+		<flyway.version>9.22.3</flyway.version>
 	</properties>
 
 	<!-- Use BOM (Bill of materials) for JUnit & Spring Boot -->
@@ -115,6 +118,7 @@
 		<dependency>
 			<groupId>org.flywaydb</groupId>
 			<artifactId>flyway-core</artifactId>
+			<version>${flyway.version}</version>
 		</dependency>
 		<dependency>
 			<groupId>com.h2database</groupId>

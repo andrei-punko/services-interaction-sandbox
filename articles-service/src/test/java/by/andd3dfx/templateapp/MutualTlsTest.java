@@ -34,7 +34,8 @@ import org.springframework.test.context.ContextConfiguration;
 class MutualTlsTest {
 
     private static final Path CERTS_DIR = Path.of("../_cert/generated");
-    private static final String PASSWORD = "changeit";
+    private static final String PASSWORD =
+        System.getenv().getOrDefault("CERT_PASSWORD", "changeit");
     private static final String TLS_PROTOCOL = "TLSv1.2";
 
     @LocalServerPort
