@@ -70,7 +70,8 @@ which is the working directory of `mvn spring-boot:run`.
 
 ### Run both services in Docker containers
 
-The images copy the built jars, so build them first:
+Generate the certificates first (see [Certificates](#certificates)), because Compose mounts
+specific files from `_cert/generated`. The images copy the built jars, so build them first:
 
 ```bash
 mvn clean package
