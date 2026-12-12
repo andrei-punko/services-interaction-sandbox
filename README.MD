@@ -91,9 +91,11 @@ Stop and clean up:
 docker compose down
 ```
 
-The database container runs PostgreSQL 17. Its data lives in an anonymous volume, so after
-upgrading from an older PostgreSQL major remove the old volume first — data directories are not
-compatible across majors:
+The database container runs PostgreSQL 14. Flyway is pinned to 9.22.3 in
+`articles-service/pom.xml` because the Boot-managed 8.5.13 is too old for the H2 version
+from the BOM; PostgreSQL 14 is supported by both. The database data lives in an anonymous
+volume, so after changing the PostgreSQL major remove the old volume first — data directories
+are not compatible across majors:
 
 ```bash
 docker compose down -v
