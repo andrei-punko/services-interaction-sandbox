@@ -44,7 +44,8 @@ import org.springframework.web.client.RestTemplate;
 class RestConfigMutualTlsTest {
 
     private static final Path CERTS_DIR = Path.of("../_cert/generated");
-    private static final String PASSWORD = "changeit";
+    private static final String PASSWORD =
+        System.getenv().getOrDefault("CERT_PASSWORD", "changeit");
 
     private HttpsServer server;
     private String url;

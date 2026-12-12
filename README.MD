@@ -37,14 +37,15 @@ The script uses `keytool` for the PKI (OpenSSL only for the optional PEM export)
 | `facade-service-truststore.p12` | CA only |
 | `facade-service.crt`, `facade-service.key` | PEM export of the client identity for `curl --cert`/`--key` and `openssl s_client` (only when OpenSSL is installed) |
 
-The store password comes from `CERT_PASSWORD` (default `changeit`); the same variable is honoured
-by the applications and by `docker-compose.yml`. No private keys or passwords are committed.
+The store password comes from `CERT_PASSWORD` (default `changeit`). The generation script,
+both applications, `docker-compose.yml` and the mTLS tests all use this single variable.
+No private keys or passwords are committed.
 
 Certificate lifetime is 1825 days (`CERT_DAYS` to change it). To rotate, rerun the script and
 restart the services; to check the remaining validity:
 
 ```bash
-keytool -list -v -keystore _cert/generated/articles-service.p12 -storepass changeit | grep Valid
+keytool -list -v -keystore _cert/generated/articles-service.p12 -storepass "${CERT_PASSWORD:-changeit}" | grep Valid
 ```
 
 ## How to build
@@ -100,9 +101,9 @@ docker compose down -v
 
 Each service gets only its own keystore and truststore, mounted read-only at `/certs`
 (the CA private key and the other service's identity are not mounted), so private keys
-never end up inside the images. Passwords and paths can be overridden with
-`SSL_KEYSTORE_PASSWORD`, `SSL_TRUSTSTORE_PASSWORD`, `TRUST_STORE_PASSWORD`,
-`CLIENT_KEY_STORE_PASSWORD` and `CLIENT_KEY_PASSWORD` environment variables.
+never end up inside the images. The certificate password is set with `CERT_PASSWORD`
+(default `changeit`); keystore and truststore locations can be overridden with
+`SSL_KEYSTORE`, `SSL_TRUSTSTORE`, `TRUST_STORE` and `CLIENT_KEY_STORE` environment variables.
 
 ## Health checks
 
@@ -147,8 +148,9 @@ Facade service [Swagger page](http://localhost:9081/swagger-ui/index.html)
 Articles service [Swagger page](https://localhost:9082/swagger-ui/index.html)
 
 Articles Service now requires a client certificate, so a browser must present one to open its
-Swagger page: import `_cert/generated/facade-service.p12` (password `changeit`) into the browser,
-or use `curl` as shown below. The Facade Swagger page is not protected by TLS.
+Swagger page: import `_cert/generated/facade-service.p12` (password from `CERT_PASSWORD`,
+default `changeit`) into the browser, or use `curl` as shown below. The Facade Swagger page
+is not protected by TLS.
 
 ## How to make calls
 
@@ -176,7 +178,7 @@ host and the server certificate contains the `localhost` SAN.
 > Windows note: the `curl` shipped with Windows (and with Git Bash) uses the Schannel backend,
 > which cannot load PEM client certificates (`curl: (58)`). Use WSL / an OpenSSL-based `curl`, or
 > the OpenSSL snippet below. OpenSSL-based `curl` also accepts the keystore directly:
-> `--cert _cert/generated/facade-service.p12:changeit`.
+> `--cert "_cert/generated/facade-service.p12:${CERT_PASSWORD:-changeit}"`.
 
 Cross-platform check of both directions with OpenSSL (Git Bash on Windows included):
 
@@ -229,13 +231,18 @@ openssl s_client -connect localhost:9082 -CAfile _cert/generated/ca.crt \
 # articles-service
 server.ssl.client-auth=need
 server.ssl.key-store=${SSL_KEYSTORE:file:../_cert/generated/articles-service.p12}
+server.ssl.key-store-password=${CERT_PASSWORD:changeit}
 server.ssl.trust-store=${SSL_TRUSTSTORE:file:../_cert/generated/articles-service-truststore.p12}
+server.ssl.trust-store-password=${CERT_PASSWORD:changeit}
 ```
 
 ```yaml
 # facade-service
 trust.store.location: "${TRUST_STORE:file:../_cert/generated/facade-service-truststore.p12}"
+trust.store.password: "${CERT_PASSWORD:changeit}"
 client.key-store.location: "${CLIENT_KEY_STORE:file:../_cert/generated/facade-service.p12}"
+client.key-store.password: "${CERT_PASSWORD:changeit}"
+client.key-store.key-password: "${CERT_PASSWORD:changeit}"
 ```
 
 Hostname verification stays enabled on the facade side: the server certificate contains the

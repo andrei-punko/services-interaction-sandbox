@@ -28,11 +28,9 @@ services:
       ARTICLES_SERVICE_BASE_URL: 'https://articles-service:9082'
       ARTICLES_SERVICE_HEALTH_URL: 'http://articles-service:9083/actuator/health'
       # mTLS: trust the sandbox CA and present the facade client certificate.
+      CERT_PASSWORD: '${CERT_PASSWORD:-changeit}'
       TRUST_STORE: 'file:/certs/facade-service-truststore.p12'
-      TRUST_STORE_PASSWORD: '${TRUST_STORE_PASSWORD:-changeit}'
       CLIENT_KEY_STORE: 'file:/certs/facade-service.p12'
-      CLIENT_KEY_STORE_PASSWORD: '${CLIENT_KEY_STORE_PASSWORD:-changeit}'
-      CLIENT_KEY_PASSWORD: '${CLIENT_KEY_PASSWORD:-changeit}'
     volumes:
       # Each service gets only its own identity and truststore. The sandbox CA
       # private key (ca.p12) must never be available to the containers.
@@ -62,10 +60,9 @@ services:
       DB_USER: article-db-user
       DB_PASSWORD: articles-db-password
       # mTLS: server identity + truststore with the sandbox CA (client certificates must be signed by it).
+      CERT_PASSWORD: '${CERT_PASSWORD:-changeit}'
       SSL_KEYSTORE: 'file:/certs/articles-service.p12'
-      SSL_KEYSTORE_PASSWORD: '${SSL_KEYSTORE_PASSWORD:-changeit}'
       SSL_TRUSTSTORE: 'file:/certs/articles-service-truststore.p12'
-      SSL_TRUSTSTORE_PASSWORD: '${SSL_TRUSTSTORE_PASSWORD:-changeit}'
     volumes:
       # Only this service's identity and truststore; the CA and facade keys stay out.
       - ./_cert/generated/articles-service.p12:/certs/articles-service.p12:ro
